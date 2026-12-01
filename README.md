@@ -41,7 +41,8 @@ calls, and decides itself when the task is done. Everything needed to reproduce 
 
 ## News
 
-- **[2026/12]** 📄 Paper v2: *Post-Training Open Robot-Use Agents with a Physics Critic*, with real-robot results on a low-cost SO-101 arm (videos on the [project page](https://waltstephen.github.io/captain/#real)) and a speed comparison against frontier-model agents.
+- **[2026/12]** 🎉 [CaPtain-SFT-Data](https://huggingface.co/datasets/YijiaFan/CaPtain-SFT-Data) has passed **18,000 downloads** on Hugging Face. Thank you!
+- **[2026/12]** 📄 Paper v2: *Post-Training Open Robot-Use Agents with a Physics Critic*, with RL ablations of every critic component, real-robot results on a low-cost SO-101 arm (videos on the [project page](https://waltstephen.github.io/captain/#real)) and a speed comparison against frontier-model agents.
 - **[2026/10]** 🔥 Code release: CaPtain-Harness with all benchmark backends, SFT and RL training code.
 - **[2026/10]** 🤗 Models and data on Hugging Face: [CaPtain-4B](https://huggingface.co/YijiaFan/CaPtain-4B), [CaPtain-4B-SFT](https://huggingface.co/YijiaFan/CaPtain-4B-SFT), [CaPtain-SFT-Data](https://huggingface.co/datasets/YijiaFan/CaPtain-SFT-Data), [CaPtain-artifacts](https://huggingface.co/datasets/YijiaFan/CaPtain-artifacts) · 🌐 [project page](https://waltstephen.github.io/captain/).
 
@@ -63,6 +64,21 @@ calls, and decides itself when the task is done. Everything needed to reproduce 
 
 **LIBERO-PRO Pos+Task** (6-cell / 8-cell mean, %): CaPtain-4B reaches **78.5**, the best result we know of among systems
 that use neither a frontier model nor a LIBERO-trained VLA at test time (the full comparison is in the paper).
+
+**RL ablations** on held-out LIBERO (240 episodes). Each variant is one 128-round RL run from CaPtain-4B-SFT that
+changes one component (host / strict success %, Δ vs. CaPtain-4B at round 128):
+
+| Variant | Host | Strict | Δ host | Δ strict |
+|---|:-:|:-:|:-:|:-:|
+| **CaPtain-4B** (round 128) | **72.5** | **66.2** | – | – |
+| w/o critic credit (outcome term only) | 65.4 | 59.2 | −7.1 | −7.1 |
+| w/o same-t (standard TD difference) | 69.6 | 55.8 | −2.9 | −10.4 |
+| w/o early stop | 62.9 | 50.8 | −9.6 | −15.4 |
+| policy value head (MC, no early stop) | 0.0 | 0.0 | −72.5 | −66.2 |
+| critic-free (GRPO) | 49.6 | 34.2 | −22.9 | −32.1 |
+| CaPtain-4B-SFT (no RL) | 55.4 | 52.1 | −17.1 | −14.2 |
+
+Per-request credit is worth 7.1 points; without the critic, RL ends below its SFT starting point.
 
 **Zero-shot transfer** of CaPtain-4B, trained only on LIBERO:
 
