@@ -1,8 +1,8 @@
 <div align="center">
 
-# CaPtain: A Pipeline for Post-Training Code-as-Policy Robot Agents
+# CaPtain: Post-Training Open Robot-Use Agents with a Physics Critic
 
-**The first fully open, all-stage pipeline for a small, pure code-as-policy model**
+**The first fully open, all-stage recipe for a small robot-use agent: harness, data, weights, SFT and RL code**
 
 [![Paper](https://img.shields.io/badge/Paper-PDF-b31b1b?logo=adobeacrobatreader)](https://arxiv.org/pdf/2610.40799)
 [![Project Page](https://img.shields.io/badge/Project-Page-blue?logo=github)](https://waltstephen.github.io/captain/)
@@ -16,18 +16,21 @@
 
 ## What is CaPtain
 
-CaPtain post-trains a small open vision-language model into a **code-as-policy (CaP) robot agent**: the agent controls a
-robot by writing Python against low-level perception and motion primitives, reads the receipts of its own robot calls,
-and decides itself when the task is done. Everything needed to reproduce and use it is open:
+A **robot-use agent** operates a robot the way a computer-use agent operates a computer: it observes camera images,
+writes code against perception and motion primitives, and reads back the results. Capable agents today are not
+trained: they prompt closed frontier models in every episode or delegate manipulation to VLA skills, while small open
+VLMs fail outright. CaPtain post-trains a small open vision-language model into a robot-use agent that makes every
+manipulation decision itself: it writes Python against low-level primitives, reads the receipts of its own robot
+calls, and decides itself when the task is done. Everything needed to reproduce and use it is open:
 
 - **CaPtain-Harness** — a persistent, sandboxed Python session with 22 low-level capabilities (perception, geometric
   measurement, IK-level motion) and `finish()`, no high-level skills and no VLA. Every call returns a text receipt. The
   same API runs on LIBERO, LIBERO-PRO / Plus / MAX, RoboTwin 2.0, RoboDojo, SimplerEnv, CaP-Bench and real robots.
   The harness lives in its own repository, [CaPtain-Harness](https://github.com/waltstephen/CaPtain-Harness), and is
   included here as a pinned git submodule at `harness/`.
-- **The pipeline** — SFT on synthetic agent trajectories collected in the harness, then RL with a **simulator critic**: a
-  small critic reads the simulator's physical state (object poses, grasp state, sub-goal progress) and turns the change
-  in its predicted success across each model request into that request's credit. The policy never sees this state.
+- **The recipe** — in-harness SFT teaches the interface, then multi-turn RL with a **physics critic**: a small critic
+  reads privileged simulator state (object poses, grasp states, sub-goal progress) and credits each model request by
+  the change in its predicted success. The policy never sees this state, and the critic is removed at test time.
 - **CaPtain-4B** — Qwen3.5-4B after SFT and RL. At test time it uses neither a frontier model nor a benchmark-trained VLA.
 - **Open release** — SFT data, model weights, harness, SFT and RL training code, and the RL infrastructure
   (streaming rollout servers, critic co-training, run supervisor).
@@ -38,6 +41,7 @@ and decides itself when the task is done. Everything needed to reproduce and use
 
 ## News
 
+- **[2026/12]** 📄 Paper v2: *Post-Training Open Robot-Use Agents with a Physics Critic*, with real-robot results on a low-cost SO-101 arm (videos on the [project page](https://waltstephen.github.io/captain/#real)) and a speed comparison against frontier-model agents.
 - **[2026/10]** 🔥 Code release: CaPtain-Harness with all benchmark backends, SFT and RL training code.
 - **[2026/10]** 🤗 Models and data on Hugging Face: [CaPtain-4B](https://huggingface.co/YijiaFan/CaPtain-4B), [CaPtain-4B-SFT](https://huggingface.co/YijiaFan/CaPtain-4B-SFT), [CaPtain-SFT-Data](https://huggingface.co/datasets/YijiaFan/CaPtain-SFT-Data), [CaPtain-artifacts](https://huggingface.co/datasets/YijiaFan/CaPtain-artifacts) · 🌐 [project page](https://waltstephen.github.io/captain/).
 
@@ -73,6 +77,29 @@ The transfer backends use inputs beyond the benchmarks' official policy observat
 calibration, a wrist force or contact signal, and on SimplerEnv an added wrist camera); they are listed per benchmark in
 [`harness/eval/transfer/README.md`](harness/eval/transfer/README.md). The agent never receives object poses, the success
 predicate or task progress.
+
+**Real robots**, adapted only on episodes from each arm's simulated twin (no real-world training data, same policy API,
+no critic). On a low-cost **SO-101** arm without a force sensor, with randomized layouts and 10 trials per task:
+
+| Task | Goal | Success |
+|---|---|:-:|
+| Pick | lift the named cube off the table | **10/10** |
+| Pick & place | put the named cube on the named target | **10/10** |
+| Stack | put one cube on top of another | **8/10** |
+| Ordered placement | put cubes into a bowl in a given color order | **10/10** |
+
+It also follows instructions that need common sense (putting the only meat among three ingredients into a bowl), and
+on an XR1 arm it completes tasks with new objects, layouts and indirect references ("the cube that has the color of
+the sky").
+
+<div align="center"><img src="docs/assets/real_robot.jpg" width="100%" alt="Real-robot episodes on the SO-101 and the XR1"></div>
+
+**Speed.** CaPtain-4B runs locally on two consumer GPUs at 1.2 s of robot time per request. On the same tasks and
+layouts of the simulated SO-101 twin it finishes in a median of 24 s, against 101 s for DeepSeek-V4.1-Flash and
+151 s / 357 s for GPT-6.1-Sol (low / high effort) in the Codex harness: 4–15× faster. When the target is moved during
+the first grasp, it re-grasps within 12–15 s on three of four layouts.
+
+<div align="center"><img src="docs/assets/speed.jpg" width="70%" alt="Robot time to success versus frontier models in the Codex harness"></div>
 
 ## Installation
 
@@ -139,7 +166,7 @@ benchmarks in [`harness/eval/transfer/README.md`](harness/eval/transfer/README.m
 | [`harness/`](harness/README.md) | **CaPtain-Harness** (git submodule, pinned; [repository](https://github.com/waltstephen/CaPtain-Harness)): the `python` tool, the 22-capability robot API, receipts, completion gate, context compaction, perception services, all backends, evaluation runners, task lists and scorers |
 | [`harness/eval/transfer/`](harness/eval/transfer/README.md) | zero-shot transfer: install notes, official protocol settings, task lists, run and scoring scripts per benchmark |
 | [`sft/`](sft/README.md) | SFT for CaPtain-4B-SFT: data format, trainer (DeepSpeed ZeRO-3), launch script, exact configuration |
-| [`rl/`](rl/README.md) | RL for CaPtain-4B: streaming rollout and environment servers, the simulator critic, advantages, SAO-style update, trainer, run supervisor, final-run configuration |
+| [`rl/`](rl/README.md) | RL for CaPtain-4B: streaming rollout and environment servers, the physics critic, advantages, SAO-style update, trainer, run supervisor, final-run configuration |
 | [`docs/`](docs) | figures used in this README |
 
 ## For AI agents
@@ -185,8 +212,8 @@ license of the base model, Qwen3.5-4B (Apache-2.0). Release notes: [RELEASE_NOTE
 ## Citation
 
 ```bibtex
-@misc{fan2026captainpipelineposttrainingcodeaspolicy,
-      title={CaPtain: A Pipeline for Post-Training Code-as-Policy Robot Agents}, 
+@misc{fan2026captain,
+      title={CaPtain: Post-Training Open Robot-Use Agents with a Physics Critic}, 
       author={Yijia Fan and Xilin He and Yilei Jiang and Dongming Wu and Jiaxu Wang and Xiangyu Yue},
       year={2026},
       eprint={2610.40799},

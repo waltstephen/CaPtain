@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use CaPtain, CaPtain-Harness or the CaPtain-4B models, please cite the paper below."
-title: "CaPtain: A Pipeline for Post-Training Code-as-Policy Robot Agents"
+title: "CaPtain: Post-Training Open Robot-Use Agents with a Physics Critic"
 type: software
 license: MIT
 version: "1.0.0"
@@ -20,7 +20,7 @@ authors:
     given-names: "Xiangyu"
 preferred-citation:
   type: article
-  title: "CaPtain: A Pipeline for Post-Training Code-as-Policy Robot Agents"
+  title: "CaPtain: Post-Training Open Robot-Use Agents with a Physics Critic"
   authors:
     - family-names: "Fan"
       given-names: "Yijia"
